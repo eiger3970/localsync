@@ -34,6 +34,9 @@ import '../models/repository.dart';
 import '../services/localsync_cleanup.dart';
 import '../services/repository_provider.dart';
 import '../theme.dart';
+import '../services/sync_service.dart' show SyncOk, SyncNoChanges, syncResultMessage;
+import 'flowing_ellipsis.dart';
+import 'top_message.dart';
 import '../services/widget_action.dart';
 import '../screens/backups_screen.dart';
 import '../services/vault_backup.dart' show kFullBackupsFolder;
@@ -185,19 +188,49 @@ class _AutoSyncOnResumeState extends State<AutoSyncOnResume>
       return;
     }
     _syncing = true;
+    // 2026-11-24 owner: "user is in a rush to leave with data, so naturally manually pulls ... If opening app auto
+    // syncs, the top bar needs to show it's syncing." The sync on open used to be silent, so a PULL swipe waited
+    // behind it with no sign why. Top bar while it runs, then what it brought.
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showTopBar(SnackBar(
+      backgroundColor: kSurface,
+      duration: const Duration(minutes: 3),
+      content: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Icon(Icons.sync, color: kStar, size: 24),
+        const SizedBox(width: 10),
+        FlowingEllipsis('Syncing latest notes',
+            style: TextStyle(color: kStar, fontSize: 16, fontWeight: FontWeight.w600)),
+      ]),
+    ));
+    var shown = false;
     try {
       // Push first - carries forward any real local edit before
       // anything else gets a chance to touch it - then pull, same
       // order a manual "catch up both ways" session would use.
       await provider.pushRepository(repo.id!, background: true);
       if (!mounted) return;
-      await provider.pullRepository(repo.id!, background: true);
+      final down = await provider.pullRepository(repo.id!, background: true);
+      if (mounted && (down is SyncOk || down is SyncNoChanges)) {
+        shown = true;
+        messenger.showTopBar(SnackBar(
+          backgroundColor: kSurface,
+          duration: const Duration(seconds: 4),
+          content: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(Icons.check_circle, color: kGreen, size: 22),
+            const SizedBox(width: 10),
+            Flexible(child: Text(down is SyncOk ? syncResultMessage(down) : 'Up to date',
+                style: TextStyle(color: kGreen, fontSize: 16, fontWeight: FontWeight.w600))),
+          ]),
+        ));
+      }
       if (mounted) await _offerToFreeSpace(provider, repo);
     } catch (_) {
       // Best-effort only - a real failure here is left for the user's
       // own next manual sync to surface properly, not narrated here.
     } finally {
       _syncing = false;
+      // a failure is left to the next manual sync (above); just take the syncing bar down
+      if (!shown) messenger.hideCurrentTopBar();
     }
   }
 
