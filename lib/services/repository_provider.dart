@@ -499,6 +499,9 @@ class RepositoryProvider extends ChangeNotifier {
           ? 'SyncFailed(${r.error.name})'
           : r.runtimeType.toString();
 
+  /// 2026-11-24: last automatic pull that brought changes, per repo - see pullRepository.
+  final Map<int, (DateTime, SyncResult)> _lastBackgroundPull = {};
+
   Future<SyncResult?> pullRepository(int id,
       {bool confirmed = false, bool background = false}) {
     _lastActionWasPush[id] = false;
@@ -514,10 +517,24 @@ class RepositoryProvider extends ChangeNotifier {
       SyncLog.add('slow message ON (${slowWhat})');
       notifyListeners();
     });
+    final startedAt = DateTime.now();
     return _asUser(background,
             () => _run(id, (service) => service.pull(confirmed: confirmed)))
-        .then((r) {
+        .then((SyncResult? r) {
       SyncLog.add('PULL end ($kind) ${_resultKind(r)} ${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)}s');
+      // 2026-11-24 owner: "slow ... then Nothing to sync, which is not true as it just pulled the table." The swipe
+      // waited behind the automatic sync on app open, which brought the changes; the swipe itself then had nothing
+      // left. Report what the automatic pull brought (just before or during the wait), not "Nothing to sync".
+      if (background) {
+        if (r is SyncOk) _lastBackgroundPull[id] = (DateTime.now(), r);
+      } else if (r is SyncNoChanges) {
+        final bg = _lastBackgroundPull[id];
+        if (bg != null && bg.$1.isAfter(startedAt.subtract(const Duration(minutes: 2)))) {
+          SyncLog.add('PULL (you) nothing left - reporting the automatic pull from ${bg.$1}');
+          _lastBackgroundPull.remove(id);
+          r = bg.$2;
+        }
+      }
       if (r is SyncOk || r is SyncNoChanges) {
         syncsDone++;
         notifyListeners();
