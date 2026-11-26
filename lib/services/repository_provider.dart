@@ -501,6 +501,7 @@ class RepositoryProvider extends ChangeNotifier {
 
   /// 2026-11-24: last automatic pull that brought changes, per repo - see pullRepository.
   final Map<int, (DateTime, SyncResult)> _lastBackgroundPull = {};
+  final Map<int, (DateTime, SyncResult)> _lastBackgroundPush = {};
 
   Future<SyncResult?> pullRepository(int id,
       {bool confirmed = false, bool background = false}) {
@@ -633,7 +634,7 @@ class RepositoryProvider extends ChangeNotifier {
       SyncLog.add('slow message ON (${slowWhat})');
       notifyListeners();
     });
-    final SyncResult? result;
+    SyncResult? result;
     try {
       result = await _asUser(
           background,
@@ -648,6 +649,19 @@ class RepositoryProvider extends ChangeNotifier {
       }
     }
     SyncLog.add('PUSH end ($kind) ${_resultKind(result)} ${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)}s');
+    // 2026-11-26 owner: "Phone pushed and message said Nothing to sync" - the sync on return to the app had already
+    // pushed the new card a moment before, so the swipe had nothing left. Same rule as PULL (2026-11-24): report what
+    // the automatic push sent, not "Nothing to sync".
+    if (background) {
+      if (result is SyncOk) _lastBackgroundPush[id] = (DateTime.now(), result);
+    } else if (result is SyncNoChanges) {
+      final bg = _lastBackgroundPush[id];
+      if (bg != null && bg.$1.isAfter(DateTime.now().subtract(const Duration(minutes: 2)))) {
+        SyncLog.add('PUSH (you) nothing left - reporting the automatic push from ${bg.$1}');
+        _lastBackgroundPush.remove(id);
+        result = bg.$2;
+      }
+    }
     if (result is SyncOk || result is SyncNoChanges) {
       syncsDone++;
       setPushReminder(false);
