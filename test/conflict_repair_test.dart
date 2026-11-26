@@ -17,6 +17,33 @@ String _markers(String ours, String theirs) =>
     '<<<<<<< HEAD\n$ours\n=======\n$theirs\n>>>>>>> origin/main\n';
 
 void main() {
+  group('repairConflictMarkers - one side of a conflict is empty (real 2026-11-26 Kanban board loss)', () {
+    // The phone moved two cards out of Appointments (desktop side empty there) and both sides reordered Done.
+    // The old pattern needed a newline before `>>>>>>>`, so an empty side ran on to the NEXT conflict's
+    // `>>>>>>>` and every list in between (Bills, Birthdays, To do, Doing) became %% CONFLICT-OTHER %% comments.
+    const board = '---\n\nkanban-plugin: board\n\n---\n\n## Appointments\n\n- [ ] old card\n'
+        '<<<<<<< HEAD\n- [ ] Point d Eau coiffure\n- [ ] Torrent Bahn\n=======\n>>>>>>> 4d79381d16abbd23d108f43a47056e1d74df45c5\n'
+        '\n\n## Bills\n\n- [x] Internet due\n\n\n## Doing\n\n- [ ] Pen needed\n\n\n## Done\n\n'
+        '<<<<<<< HEAD\n- [x] Medicin\n- [x] Bureau\n=======\n- [x] Bureau\n- [x] Medicin\n>>>>>>> 4d79381d16abbd23d108f43a47056e1d74df45c5\n'
+        '- [x] Saint Martin\n';
+    test('every list stays a list, the phone cards stay, no marker or comment swallows the board', () {
+      final out = repairConflictMarkers(board, otherLabel: 'desktop obsidian');
+      expect(hasConflictMarkers(out), isFalse, reason: out);
+      for (final h in ['## Appointments', '## Bills', '## Doing', '## Done']) {
+        expect(out.contains('\n$h\n'), isTrue, reason: '$h missing:\n$out');
+      }
+      expect(out.contains('%% CONFLICT-OTHER (desktop obsidian): ## '), isFalse, reason: out);
+      expect(out.contains('- [ ] Point d Eau coiffure\n- [ ] Torrent Bahn'), isTrue, reason: out);
+      expect(out.contains('- [x] Medicin') && out.contains('- [x] Bureau') && out.contains('- [x] Saint Martin'), isTrue);
+    });
+    test('an empty ours side also stays inside its own conflict', () {
+      const t = '<<<<<<< HEAD\n=======\n- desktop line\n>>>>>>> abc\nmiddle\n<<<<<<< HEAD\na\n=======\nb\n>>>>>>> abc\n';
+      final out = repairConflictMarkers(t, otherLabel: 'desktop');
+      expect(out.contains('- desktop line') && out.contains('\nmiddle\n'), isTrue, reason: out);
+      expect(hasConflictMarkers(out), isFalse, reason: out);
+    });
+  });
+
   group('consolidateStackedRuns - boxes already in a note around two different dated entries (real 2026-11-10 case)', () {
     const boxes = '> [!info]- SYNC CONFLICT - yours (review and delete one) - fix on your phone: LocalSync -> ⋮ -> Conflicts\n'
         '> ## 202611101328\n> phone note\n> \n'

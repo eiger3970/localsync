@@ -19,8 +19,11 @@
 
 import 'dart:typed_data';
 
+// 2026-11-26 real Kanban board loss: the old pattern needed a newline BEFORE `=======` and `>>>>>>>`, so a conflict
+// with one EMPTY side (phone moved cards out, desktop had nothing there) ran on to the next conflict's markers and
+// commented out every list in between. Each marker is now anchored to its own line start, so an empty side is "".
 final fullConflictPattern = RegExp(
-  r'^<<<<<<< [^\n]*\n(.*?)\n=======\n(.*?)\n>>>>>>> [^\n]*\n?',
+  r'^<<<<<<< [^\n]*\n(.*?)^=======\n(.*?)^>>>>>>> [^\n]*\n?',
   multiLine: true,
   dotAll: true,
 );

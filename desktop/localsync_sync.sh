@@ -637,8 +637,9 @@ except Exception as e:
 
 is_kanban = bool(re.search(r'^kanban-plugin:', content, re.MULTILINE))
 
+# 2026-11-26: each marker anchored to its own line, so an EMPTY side stays inside its own conflict (Kanban board loss)
 full_pattern = re.compile(
-    r'^<<<<<<< [^\n]*\n(.*?)\n=======\n(.*?)\n>>>>>>> [^\n]*\n?',
+    r'^<<<<<<< [^\n]*\n(.*?)^=======\n(.*?)^>>>>>>> [^\n]*\n?',
     re.MULTILINE | re.DOTALL,
 )
 partial_pattern = re.compile(r'^<<<<<<< [^\n]*\n', re.MULTILINE)
