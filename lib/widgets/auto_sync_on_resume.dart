@@ -209,7 +209,7 @@ class _AutoSyncOnResumeState extends State<AutoSyncOnResume>
       // order a manual "catch up both ways" session would use.
       await provider.pushRepository(repo.id!, background: true);
       if (!mounted) return;
-      final down = await provider.pullRepository(repo.id!, background: true);
+      final down = await provider.pullRepository(repo.id!, background: true, askDesktop: true);
       if (mounted && (down is SyncOk || down is SyncNoChanges)) {
         shown = true;
         messenger.showTopBar(SnackBar(

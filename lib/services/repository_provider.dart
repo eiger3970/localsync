@@ -415,7 +415,7 @@ class RepositoryProvider extends ChangeNotifier {
     // launch behavior is "bring in whatever's new", i.e. a pull, never
     // a push of local changes the user hasn't reviewed yet.
     for (final repo in _repos.where((r) => r.autoSync)) {
-      final result = await pullRepository(repo.id!, background: true);
+      final result = await pullRepository(repo.id!, background: true, askDesktop: true);
       if (result case SyncOkWithConflicts()) {
         _pendingConflictRepoId = repo.id;
         notifyListeners();
@@ -504,7 +504,7 @@ class RepositoryProvider extends ChangeNotifier {
   final Map<int, (DateTime, SyncResult)> _lastBackgroundPush = {};
 
   Future<SyncResult?> pullRepository(int id,
-      {bool confirmed = false, bool background = false}) {
+      {bool confirmed = false, bool background = false, bool askDesktop = false}) {
     _lastActionWasPush[id] = false;
     final kind = background ? 'background' : 'you';
     final sw = Stopwatch()..start();
@@ -523,14 +523,16 @@ class RepositoryProvider extends ChangeNotifier {
     // desktop's own timer only handed it over at 12:10:02. "In a rush it fails." A PULL the person starts now first
     // asks the desktop to sync (same step as Desktop sync in the menu), so a note saved seconds ago comes down too.
     // If the desktop does not answer within 30 s the pull still runs with what is there.
+    // 2026-11-28 owner: the automatic pull on app open / launch asks the desktop first too (askDesktop), see
+    // docs/sync_architecture.md. Other background pulls do not.
     Future<void> desktopFirst() async {
-      if (background || confirmed) return;
-      SyncLog.add('PULL (you) desktop first');
+      if (confirmed || (background && !askDesktop)) return;
+      SyncLog.add('PULL ($kind) desktop first');
       try {
         final d = await _desktopSyncLocked(id).timeout(const Duration(seconds: 30));
-        SyncLog.add('PULL (you) desktop ${_resultKind(d)}');
+        SyncLog.add('PULL ($kind) desktop ${_resultKind(d)}');
       } catch (_) {
-        SyncLog.add('PULL (you) desktop no answer - pulling anyway');
+        SyncLog.add('PULL ($kind) desktop no answer - pulling anyway');
       }
     }
     return _asUser(background, () async {
