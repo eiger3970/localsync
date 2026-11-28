@@ -142,6 +142,9 @@ class Repository {
     // other field here uses can't express "clear this," so this is the
     // one field with its own explicit reset flag instead.
     bool         clearSyncProgress = false,
+    // 2026-11-28 owner: an old error stayed on show after later syncs worked ("Cannot push" from a background
+    // push that the next pull fixed). A successful sync clears all three error fields.
+    bool         clearLastError = false,
     DateTime?    lastSync,
     String?      lastError,
     String?      lastErrorResolution,
@@ -164,9 +167,9 @@ class Repository {
     syncPhase:         syncPhase        ?? this.syncPhase,
     syncProgress:      clearSyncProgress ? null : (syncProgress ?? this.syncProgress),
     lastSync:          lastSync         ?? this.lastSync,
-    lastError:         lastError        ?? this.lastError,
-    lastErrorResolution: lastErrorResolution ?? this.lastErrorResolution,
-    lastErrorDebug:    lastErrorDebug   ?? this.lastErrorDebug,
+    lastError:         clearLastError ? null : (lastError        ?? this.lastError),
+    lastErrorResolution: clearLastError ? null : (lastErrorResolution ?? this.lastErrorResolution),
+    lastErrorDebug:    clearLastError ? null : (lastErrorDebug   ?? this.lastErrorDebug),
     fileCount:         fileCount        ?? this.fileCount,
     folderCount:       folderCount      ?? this.folderCount,
     syncMode:          syncMode         ?? this.syncMode,

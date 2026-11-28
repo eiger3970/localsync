@@ -519,8 +519,24 @@ class RepositoryProvider extends ChangeNotifier {
       notifyListeners();
     });
     final startedAt = DateTime.now();
-    return _asUser(background,
-            () => _run(id, (service) => service.pull(confirmed: confirmed)))
+    // 2026-11-28 owner, real case: a desktop note saved at 12:08:15 missed three phone PULLs (12:07-12:09) - the
+    // desktop's own timer only handed it over at 12:10:02. "In a rush it fails." A PULL the person starts now first
+    // asks the desktop to sync (same step as Desktop sync in the menu), so a note saved seconds ago comes down too.
+    // If the desktop does not answer within 30 s the pull still runs with what is there.
+    Future<void> desktopFirst() async {
+      if (background || confirmed) return;
+      SyncLog.add('PULL (you) desktop first');
+      try {
+        final d = await _desktopSyncLocked(id).timeout(const Duration(seconds: 30));
+        SyncLog.add('PULL (you) desktop ${_resultKind(d)}');
+      } catch (_) {
+        SyncLog.add('PULL (you) desktop no answer - pulling anyway');
+      }
+    }
+    return _asUser(background, () async {
+          await desktopFirst();
+          return _run(id, (service) => service.pull(confirmed: confirmed));
+        })
         .then((SyncResult? r) {
       SyncLog.add('PULL end ($kind) ${_resultKind(r)} ${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)}s');
       // 2026-11-24 owner: "slow ... then Nothing to sync, which is not true as it just pulled the table." The swipe
@@ -1050,6 +1066,7 @@ class RepositoryProvider extends ChangeNotifier {
                 syncPhase: SyncPhase.done,
                 lastSync:  DateTime.now(),
                 clearSyncProgress: true,
+                clearLastError: true,
               );
               // 2026-09-18: real bug, found live while wiring in the
               // backup reminder below - SyncNoChanges()/SyncOk() share
