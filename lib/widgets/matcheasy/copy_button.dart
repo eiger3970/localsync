@@ -35,6 +35,11 @@ class MatchEasyCopyButton extends StatelessWidget {
           final text = v.text.trim();
           return IconButton(
             tooltip: tooltip,
+            // 2026-12-04 owner: "move the matcheasy further to the right nearer the eye" - a narrow tap target, flush right
+            padding: const EdgeInsets.only(left: 8),
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 48),
+            visualDensity: VisualDensity.compact,
+            alignment: Alignment.centerRight,
             // 2026-12-04 owner: the MatchEasy symbol is the copy button, so people recognise forms that have it
             icon: MatchEasyMark(size: 22, opacity: text.isEmpty ? 0.4 : 1),
             color: color,
