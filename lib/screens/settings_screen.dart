@@ -14,6 +14,7 @@
 // immediately, no app restart - and persist through RepositoryProvider
 // so it survives a relaunch too.
 
+import '../services/event_reports.dart';
 import 'dart:async';
 import 'dart:math' show sin, pi, Random;
 import 'package:flutter/material.dart';
@@ -96,6 +97,7 @@ class _SettingsScreenState extends State<SettingsScreen>
   String? _lsFolderSaved;
   bool _lsFolderBusy = false;
   bool _soundsOn = true;
+  bool _reportsOn = true;
   DesktopSchedule _desktopSchedule = DesktopSchedule.every5min;
   bool _desktopScheduleBusy = false;
   // 2026-09-24: "Skins will need a fold, as there's a lot of them
@@ -541,6 +543,9 @@ class _SettingsScreenState extends State<SettingsScreen>
         vsync: this, duration: const Duration(milliseconds: 1900))
       ..repeat();
     _loadLocalSyncFolder();
+    EventReports.isEnabled().then((v) {
+      if (mounted) setState(() => _reportsOn = v);
+    });
     SoundService.instance.isEnabled().then((v) {
       if (mounted) setState(() => _soundsOn = v);
     });
@@ -2889,6 +2894,10 @@ class _SettingsScreenState extends State<SettingsScreen>
                   subtitle: 'Shown in LocalSync conflicts',
                   onTap: () => Navigator.pop(context, 'device_name')),
               const SizedBox(height: 28),
+              // 2026-12-04 owner: anonymous error reports, on by default, turned off here (alphabetical: after
+              // Device name)
+              _buildErrorReportsCard(),
+              const SizedBox(height: 28),
               if (_repo != null) ...[
                 _SettingsTile(
                     icon: Icons.notifications_outlined,
@@ -3044,6 +3053,41 @@ class _SettingsScreenState extends State<SettingsScreen>
   // "it's a good opportunity to preview the user to what to expect,
   // maybe add the desktop succeeded sound?" Turning it ON now plays the
   // Desktop sync chime (was the push chime).
+  Widget _buildErrorReportsCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+      decoration: BoxDecoration(color: kSurface, border: Border.all(color: kBorder)),
+      child: Row(
+        children: [
+          Icon(Icons.insights_outlined, color: kTextMid, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Error reports (anonymous)', style: TextStyle(color: kStar, fontSize: 14)),
+                const SizedBox(height: 4),
+                Text(
+                    'After each PULL, PUSH or Desktop sync: how it ended, the error name, and what you tried next. '
+                    'No notes, no file names, no device id. Helps fix what goes wrong most.',
+                    style: TextStyle(color: kStar, fontSize: 14, height: 1.4)),
+              ],
+            ),
+          ),
+          Switch(
+            value: _reportsOn,
+            activeThumbColor: kGreen,
+            onChanged: (v) async {
+              setState(() => _reportsOn = v);
+              await EventReports.setEnabled(v);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSoundsCard() {
     return Container(
       width: double.infinity,

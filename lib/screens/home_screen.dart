@@ -12,6 +12,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:device_info_plus/device_info_plus.dart';
+import '../services/event_reports.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme.dart';
 import '../constants.dart';
@@ -1447,6 +1448,7 @@ Future<void> _triggerDesktopSyncNow(
   // 2026-11-14: the whole round (phone sends, computer syncs, phone receives) - see syncWithDesktopNow
   final result = await provider.syncWithDesktopNow(repoId);
   if (!context.mounted || result == null) return;
+  unawaited(EventReports.action('desktopSync', result));
   // 2026-09-18: real bug, caught while adding the success gif below -
   // this SnackBar showed the same green bolt + green text for BOTH a
   // real success and a real SyncFailed diagnosis, unconditionally. A
@@ -1589,6 +1591,10 @@ Future<void> _runAndShow(
   if (sound != null && (result is SyncOk || result is SyncNoChanges)) {
     unawaited(SoundService.instance.play(sound));
   }
+  // 2026-12-04 owner: anonymous error reports, on by default (event_reports.dart); the first result says so once.
+  unawaited(EventReports.action(sound?.name ?? 'sync', result));
+  final reportsNotice = await EventReports.takeNotice();
+  if (!context.mounted) return;
   // 2026-08-18: "make text size larger... on the main page 0's bottom
   // of screen message" - was relying on Flutter's default SnackBar
   // text theme (small, no explicit color), same underlying issue as
@@ -1669,19 +1675,40 @@ Future<void> _runAndShow(
             ),
           // 2026-12-04 owner: "a link to the website or the app for troubleshooting to educate the user, and or
           // submit logs to the developer". Under the PULL's not-up-to-date line only.
+          if (reportsNotice)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text('Anonymous error reports are on: no notes, no files.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: kTextMid, fontSize: 14)),
+                ),
+                TextButton(
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).hideCurrentTopBar();
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
+                  },
+                  child: Text('Settings', style: TextStyle(color: kGreen, fontSize: 15)),
+                ),
+              ],
+            ),
           if (notUpToDate != null && repo != null)
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 TextButton(
-                  onPressed: () => launchUrl(
-                      Uri.parse('https://kworld.space/localsync/help#desktop-no-answer'),
-                      mode: LaunchMode.externalApplication),
+                  onPressed: () {
+                    unawaited(EventReports.tap('learn_more'));
+                    launchUrl(Uri.parse('https://kworld.space/localsync/help#desktop-no-answer'),
+                        mode: LaunchMode.externalApplication);
+                  },
                   child: Text('Learn more', style: TextStyle(color: kGreen, fontSize: 15)),
                 ),
                 TextButton(
                   onPressed: () {
                     ScaffoldMessenger.of(context).hideCurrentTopBar();
+                    unawaited(EventReports.tap('send_details'));
                     _sendDetails(context, repo,
                         verdict: 'PULL not up to date',
                         error: notUpToDate.diagnosis,
