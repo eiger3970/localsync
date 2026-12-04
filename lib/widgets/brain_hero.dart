@@ -56,8 +56,11 @@ class _BrainHeroState extends State<BrainHero>
   // rows added past them: 11 rows, -112.5..+112.5 deg, 22.5 deg apart.
   // Simulated on 33 spin axes: every orientation exact, one flip per
   // vertical turn (was two).
-  static const _pitches = 11;
-  static const _level = 5; // pitch row facing straight on
+  // 2026-12-04 owner: "wire brain now" - the 16.11 report "vertical drag jumps" (22.5 deg rows) fixed with a finer
+  // render: 61 rows, 3.75 deg apart, same -112.5..+112.5 range (staging/grid9661_*, old 11-row frames archived in
+  // PKM/LocalSync/Blender/brain_render/archive/app_grid9611_20261204).
+  static const _pitches = 61;
+  static const _level = 30; // pitch row facing straight on
   static const _tiltMax = 112.5; // degrees, top and bottom rows
   static const _turnSecs = 4.0; // one full idle turn
   static const _idleDeg = 360.0 / _turnSecs; // idle turning, degrees/s
