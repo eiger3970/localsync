@@ -100,6 +100,12 @@ enum LinkingError {
   /// whose password advice can never fix this.
   desktopUnreachable,
 
+  /// 2026-12-04 owner, real case: a PULL before leaving in a rush brought the desktop's 5-minute-old notes and said
+  /// it had synced. The PULL asks the desktop to send what is on its screen first; when the desktop does not answer
+  /// (or its sync fails), the PULL still brings what the desktop last sent, but the person must not leave believing
+  /// it is up to the second.
+  desktopNotUpToDate,
+
   /// SSH key not in desktop ~/.ssh/authorized_keys.
   sshAuthFailed,
 
@@ -244,6 +250,10 @@ extension LinkingErrorDetails on LinkingError {
         // request, same underlying meaning.
         LinkingError.connectionRefused =>
           'Connection to desktop cannot complete.',
+        LinkingError.desktopNotUpToDate =>
+          'NOT up to date - don\'t leave yet. The desktop did not send its '
+              'latest notes, so the phone has its last automatic sync (up to '
+              '5 minutes old).',
         LinkingError.desktopUnreachable =>
           'Your phone cannot reach your desktop. LocalSync searched your '
               'network for it automatically and did not find it.',
@@ -346,6 +356,10 @@ extension LinkingErrorDetails on LinkingError {
               '`sudo apt install -y openssh-server && '
               'sudo systemctl enable --now ssh`\n'
               '5. On desktop: `ip addr show` - verify IP matches what is set in this app',
+        LinkingError.desktopNotUpToDate =>
+          '1. Keep the phone connected to the desktop\n'
+              '2. Swipe PULL again - it asks the desktop again\n'
+              '3. Same message again: ⋮ -> Desktop sync (waits longer for the desktop), then check the note',
         LinkingError.desktopUnreachable =>
           '1. Connect phone and desktop - USB cable, or Phone -> Settings -> '
               'Personal Hotspot -> Allow Others to Join ON and join it on the desktop\n'

@@ -525,19 +525,30 @@ class RepositoryProvider extends ChangeNotifier {
     // If the desktop does not answer within 30 s the pull still runs with what is there.
     // 2026-11-28 owner: the automatic pull on app open / launch asks the desktop first too (askDesktop), see
     // docs/sync_architecture.md. Other background pulls do not.
+    // 2026-12-04 owner: "once the phone app says synced, data is on the phone and the user can disconnect and rush
+    // off." When the desktop did not send its latest notes, the PULL still brings what the desktop last sent, but the
+    // person's own PULL then says NOT up to date with what to do (desktopNotUpToDate), never the success message.
+    String? desktopMissed;
     Future<void> desktopFirst() async {
       if (confirmed || (background && !askDesktop)) return;
       SyncLog.add('PULL ($kind) desktop first');
       try {
         final d = await _desktopSyncLocked(id).timeout(const Duration(seconds: 30));
         SyncLog.add('PULL ($kind) desktop ${_resultKind(d)}');
+        if (d is SyncFailed) desktopMissed = 'desktop sync failed: ${d.debugDetail ?? d.error.name}';
       } catch (_) {
         SyncLog.add('PULL ($kind) desktop no answer - pulling anyway');
+        desktopMissed = 'desktop did not answer within 30 s';
       }
     }
     return _asUser(background, () async {
           await desktopFirst();
-          return _run(id, (service) => service.pull(confirmed: confirmed));
+          final r = await _run(id, (service) => service.pull(confirmed: confirmed));
+          if (!background && desktopMissed != null && (r is SyncOk || r is SyncNoChanges)) {
+            SyncLog.add('PULL ($kind) NOT up to date - $desktopMissed');
+            return SyncFailed(LinkingError.desktopNotUpToDate, debugDetail: desktopMissed);
+          }
+          return r;
         })
         .then((SyncResult? r) {
       SyncLog.add('PULL end ($kind) ${_resultKind(r)} ${(sw.elapsedMilliseconds / 1000).toStringAsFixed(1)}s');
