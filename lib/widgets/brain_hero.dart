@@ -166,7 +166,11 @@ class _BrainHeroState extends State<BrainHero>
   // exactly vertically (_vertical) and the top eases into that plane - same
   // simulation: the swing drops from 2 deg to 0.06 deg per 0.1 deg of spin.
   bool _vertical = false;
-  static const _snapDeg = 10.0; // flicks this close to vertical spin vertically
+  // 2026-12-04 owner: "much smoother vertically, just the occasional shake left right". Simulated
+  // (scratchpad brain_sim.py): a spin 10 deg off vertical still swings the roll ~6x the spin speed as the top
+  // passes the camera, 20 deg ~3x, 30 deg ~2x; a snapped vertical spin swings 0. Snap widened to 25 deg, and a
+  // drag (finger down) now snaps too - before, only the flick did, so any slightly slanted drag shook.
+  static const _snapDeg = 25.0; // drags and flicks this close to vertical turn exactly vertically
   void _easeTopIntoSpin() {
     final u = [_m[2], _m[5], _m[8]];
     final qr = u[0] * _camRight[0] + u[1] * _camRight[1] + u[2] * _camRight[2];
@@ -389,7 +393,10 @@ class _BrainHeroState extends State<BrainHero>
       onPanUpdate: (d) => setState(() {
         final px = d.delta;
         if (px.distance > 0.5) _dragVec = _dragVec * 0.6 + px * 0.4;
-        _turnBy(px.dx * _degPerPx, px.dy * _degPerPx);
+        // the drag's smoothed direction decides: near vertical = exactly vertical, top eased into the spin
+        final vert = _dragVec.dy != 0 && _dragVec.dx.abs() < _dragVec.dy.abs() * math.tan(_snapDeg * math.pi / 180);
+        _turnBy(vert ? 0 : px.dx * _degPerPx, px.dy * _degPerPx);
+        if (vert) _easeTopIntoSpin();
         _decompose();
       }),
       onPanEnd: (d) {
