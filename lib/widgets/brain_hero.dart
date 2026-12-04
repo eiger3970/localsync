@@ -224,6 +224,7 @@ class _BrainHeroState extends State<BrainHero>
   // Recent drag direction - a mouse usually stops before the button is
   // let go, so the release speed alone often reads 0.
   Offset _dragVec = Offset.zero;
+  Offset _dirVec = Offset.zero; // drag direction, running sum of every step (see onPanUpdate)
 
   @override
   void initState() {
@@ -389,12 +390,16 @@ class _BrainHeroState extends State<BrainHero>
       // Tap is the only way to stop it (and to start it again).
       onTap: () => setState(() => _paused = !_paused),
       // Any direction: sideways turns, up/down tilts, diagonal does both.
-      onPanStart: (_) => _dragging = true,
+      onPanStart: (_) { _dragging = true; _dirVec = Offset.zero; },
       onPanUpdate: (d) => setState(() {
         final px = d.delta;
         if (px.distance > 0.5) _dragVec = _dragVec * 0.6 + px * 0.4;
-        // the drag's smoothed direction decides: near vertical = exactly vertical, top eased into the spin
-        final vert = _dragVec.dy != 0 && _dragVec.dx.abs() < _dragVec.dy.abs() * math.tan(_snapDeg * math.pi / 180);
+        // the drag's smoothed direction decides: near vertical = exactly vertical, top eased into the spin.
+        // 2026-12-04 owner: "a few left/right shakes when scrolling/spinning vertically slowly" - a slow finger sends
+        // tiny steps (often under 0.5 px, so _dragVec never saw them) and 1 px sideways wobbles; the direction is now
+        // a running sum of EVERY step, so slow drags are judged by where they go, not by one jittery step.
+        _dirVec = _dirVec * 0.9 + px;
+        final vert = _dirVec.dy != 0 && _dirVec.dx.abs() < _dirVec.dy.abs() * math.tan(_snapDeg * math.pi / 180);
         _turnBy(vert ? 0 : px.dx * _degPerPx, px.dy * _degPerPx);
         if (vert) _easeTopIntoSpin();
         _decompose();
@@ -402,7 +407,9 @@ class _BrainHeroState extends State<BrainHero>
       onPanEnd: (d) {
         // The flick sets the spin axis and speed for good (see _w).
         final v = d.velocity.pixelsPerSecond * _degPerPx;
-        var s = v.distance > _idleDeg ? v : (_dragVec.distance > 0 ? _dragVec * (_idleDeg / _dragVec.distance) : Offset.zero);
+        // a slow release keeps the direction the slow drag went (_dirVec), not the last jittery step
+        final slow = _dirVec.distance > 0 ? _dirVec : _dragVec;
+        var s = v.distance > _idleDeg ? v : (slow.distance > 0 ? slow * (_idleDeg / slow.distance) : Offset.zero);
         if (s.distance > _idleDeg * 6) s = s * (_idleDeg * 6 / s.distance);
         _vertical = s != Offset.zero &&
             s.dx.abs() < s.dy.abs() * math.tan(_snapDeg * math.pi / 180);
