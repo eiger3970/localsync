@@ -21,9 +21,6 @@ import '../widgets/git_install_consent.dart';
 import '../widgets/key_pairing_trigger.dart';
 import '../widgets/shredding_password_field.dart';
 import '../widgets/matcheasy/copy_button.dart';
-import '../widgets/matcheasy/matcheasy_mark.dart';
-import '../widgets/matcheasy/type_once_switch.dart';
-import '../widgets/password_mismatch_marks.dart' show textMismatch;
 import '../widgets/swap_gif_swipe_confirm.dart';
 import '../services/database_service.dart';
 import '../services/discovery_service.dart';
@@ -88,7 +85,6 @@ class _PairingScreenState extends State<PairingScreen> {
   final _shredKey2 = GlobalKey<ShreddingPasswordFieldState>();
   final _passwordFocusNode = FocusNode();
   final _confirmFocusNode = FocusNode();
-  bool _typeOnce = false; // 2026-12-04 owner: MatchEasy type once, then copy (type_once_switch.dart)
   bool get _passwordsMatch =>
       _passwordCtrl.text.isNotEmpty && _passwordCtrl.text == _confirmCtrl.text;
 
@@ -99,7 +95,6 @@ class _PairingScreenState extends State<PairingScreen> {
   @override
   void initState() {
     super.initState();
-    loadTypeOnce().then((v) { if (mounted) setState(() => _typeOnce = v); });
     _ctrl = PairingController(
       desktopUser: widget.desktopUser,
       desktopIp: widget.desktopIp,
@@ -268,11 +263,10 @@ class _PairingScreenState extends State<PairingScreen> {
                           controller: _passwordCtrl,
                           markAgainst: _confirmCtrl.text,
                           markIsFirst: true,
-                          // 2026-12-04 owner: type once, then copy - the MatchEasy symbol is the copy button (no clipboard)
-                          matchEasy: _typeOnce
-                              ? MatchEasyCopyButton(from: _passwordCtrl, to: _confirmCtrl, toFocus: _confirmFocusNode,
-                                  clipboard: false, tooltip: 'Copy to field 2 (MatchEasy)')
-                              : null,
+                          // 2026-12-04 owner: "User needs to simply tap the MatchEasy in field1 if wanting to copy" - always
+                          // there, no switch; copy fills field 2 (no clipboard) and never opens the eye
+                          matchEasy: MatchEasyCopyButton(from: _passwordCtrl, to: _confirmCtrl, toFocus: _confirmFocusNode,
+                                  clipboard: false, tooltip: 'Copy to field 2 (MatchEasy)'),
                           partnerFocus: _confirmFocusNode,
                           enabled: !_ctrl.isRunning,
                           focusNode: _passwordFocusNode,
@@ -458,10 +452,6 @@ class _PairingScreenState extends State<PairingScreen> {
                             controller: _confirmCtrl,
                             markAgainst: _passwordCtrl.text,
                             partnerFocus: _passwordFocusNode,
-                        // 2026-12-04 owner: type twice - MatchEasy's faint badge, green when it marks a typo or the fields match
-                        matchEasy: _typeOnce
-                            ? null
-                            : MatchEasyBadge(lit: _passwordsMatch || textMismatch(_confirmCtrl.text, _passwordCtrl.text) != null),
                             enabled: !_ctrl.isRunning,
                             showOwnBorder: false,
                             showSparkle: _passwordCtrl.text.isNotEmpty &&
@@ -492,10 +482,6 @@ class _PairingScreenState extends State<PairingScreen> {
                       // land both eyes at the same absolute column.
                       const SizedBox(width: 48),
                     ],
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: TypeOnceSwitch(value: _typeOnce, onChanged: (v) => setState(() => _typeOnce = v)),
                   ),
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 220),
