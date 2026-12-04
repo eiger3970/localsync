@@ -527,18 +527,24 @@ class RepositoryProvider extends ChangeNotifier {
     // docs/sync_architecture.md. Other background pulls do not.
     // 2026-12-04 owner: "once the phone app says synced, data is on the phone and the user can disconnect and rush
     // off." When the desktop did not send its latest notes, the PULL still brings what the desktop last sent, but the
-    // person's own PULL then says NOT up to date with what to do (desktopNotUpToDate), never the success message.
+    // person's own PULL then says what happened and why (desktopNotUpToDate), never the success message or sound.
+    // 2026-12-04 owner: information only, no instructions - the informed user decides.
     String? desktopMissed;
+    String? desktopWhy;
     Future<void> desktopFirst() async {
       if (confirmed || (background && !askDesktop)) return;
       SyncLog.add('PULL ($kind) desktop first');
       try {
         final d = await _desktopSyncLocked(id).timeout(const Duration(seconds: 30));
         SyncLog.add('PULL ($kind) desktop ${_resultKind(d)}');
-        if (d is SyncFailed) desktopMissed = 'desktop sync failed: ${d.debugDetail ?? d.error.name}';
+        if (d is SyncFailed) {
+          desktopMissed = 'desktop sync failed: ${d.debugDetail ?? d.error.name}';
+          desktopWhy = 'the desktop\'s own sync stopped: ${d.diagnosis}';
+        }
       } catch (_) {
         SyncLog.add('PULL ($kind) desktop no answer - pulling anyway');
         desktopMissed = 'desktop did not answer within 30 s';
+        desktopWhy = 'no answer from the desktop within 30 s';
       }
     }
     return _asUser(background, () async {
@@ -546,7 +552,15 @@ class RepositoryProvider extends ChangeNotifier {
           final r = await _run(id, (service) => service.pull(confirmed: confirmed));
           if (!background && desktopMissed != null && (r is SyncOk || r is SyncNoChanges)) {
             SyncLog.add('PULL ($kind) NOT up to date - $desktopMissed');
-            return SyncFailed(LinkingError.desktopNotUpToDate, debugDetail: desktopMissed);
+            final schedule = await loadDesktopSchedule();
+            final last = schedule == DesktopSchedule.manual
+                ? 'the last Desktop sync'
+                : 'the desktop\'s last scheduled sync (${schedule.label.toLowerCase()})';
+            final got = r is SyncNoChanges ? 'Nothing new since $last' : 'Pulled $last';
+            return SyncFailed(LinkingError.desktopNotUpToDate,
+                debugDetail: desktopMissed,
+                message: '$got, not the notes on the desktop right now.\n'
+                    'Asked the desktop to send its latest notes first: $desktopWhy.');
           }
           return r;
         })

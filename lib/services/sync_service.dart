@@ -120,8 +120,11 @@ class SyncOkWithConflicts extends SyncResult {
 class SyncFailed extends SyncResult {
   final LinkingError error;
   final String? debugDetail;
-  const SyncFailed(this.error, {this.debugDetail});
-  String get diagnosis => error.diagnosis;
+  const SyncFailed(this.error, {this.debugDetail, this.message});
+  /// 2026-12-04: a line built from what really happened (desktopNotUpToDate: the wait, the reason), shown instead of
+  /// the error's fixed text.
+  final String? message;
+  String get diagnosis => message ?? error.diagnosis;
   String get resolution => error.resolution;
 }
 

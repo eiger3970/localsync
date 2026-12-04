@@ -250,10 +250,9 @@ extension LinkingErrorDetails on LinkingError {
         // request, same underlying meaning.
         LinkingError.connectionRefused =>
           'Connection to desktop cannot complete.',
+        // Fallback only: the PULL builds the real line with what happened (SyncFailed.diagnosis).
         LinkingError.desktopNotUpToDate =>
-          'NOT up to date - don\'t leave yet. The desktop did not send its '
-              'latest notes, so the phone has its last automatic sync (up to '
-              '5 minutes old).',
+          'Pulled the desktop\'s last scheduled sync, not its latest notes.',
         LinkingError.desktopUnreachable =>
           'Your phone cannot reach your desktop. LocalSync searched your '
               'network for it automatically and did not find it.',
@@ -356,10 +355,11 @@ extension LinkingErrorDetails on LinkingError {
               '`sudo apt install -y openssh-server && '
               'sudo systemctl enable --now ssh`\n'
               '5. On desktop: `ip addr show` - verify IP matches what is set in this app',
+        // 2026-12-04 owner: "Do NOT tell the user what to do, simply provide the information so an informed user can
+        // action whatever." How the step works, no instructions.
         LinkingError.desktopNotUpToDate =>
-          '1. Keep the phone connected to the desktop\n'
-              '2. Swipe PULL again - it asks the desktop again\n'
-              '3. Same message again: ⋮ -> Desktop sync (waits longer for the desktop), then check the note',
+          'A PULL first asks the desktop to send the notes it has right now '
+              '(waits up to 30 s), then downloads them.',
         LinkingError.desktopUnreachable =>
           '1. Connect phone and desktop - USB cable, or Phone -> Settings -> '
               'Personal Hotspot -> Allow Others to Join ON and join it on the desktop\n'

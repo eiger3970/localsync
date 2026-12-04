@@ -19,7 +19,11 @@ Nothing the person sees may depend on the desktop's timer.
 | Desktop timer (every 5 min, cron) | desktop folder <-> hub | - | - | 2026-08-27 |
 The timer is only a safety net for changes nobody asked to sync. It is never the path a person waits on.
 ## Failure rules
-- Desktop does not answer within 30 s: PULL still pulls what the hub has; PUSH shows "desktop late" and the timer catches up.
+- Desktop does not answer within 30 s, or its script fails: PULL still pulls what the hub has, then says what happened and why (no success message, no sound): "Pulled the desktop's last scheduled sync (every 5min), not the notes on the desktop right now. Asked the desktop to send its latest notes first: no answer from the desktop within 30 s." (2026-12-04)
+- PUSH: desktop no answer shows "desktop late" and the timer catches up.
+- Messages give information, never instructions (2026-12-04 owner): the informed user decides.
+## Limits outside LocalSync (for the knowledge base)
+- Obsidian writes a note to disk about 2 s after the last keystroke. A PULL started within those 2 s gets the note as it was before the last few keystrokes.
 - Push refused because the hub moved on (cannot fast-forward): pull first, then push again.
 - A successful sync clears any old error message.
 ## Checklist for any new sync feature
