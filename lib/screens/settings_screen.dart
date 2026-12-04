@@ -3069,8 +3069,9 @@ class _SettingsScreenState extends State<SettingsScreen>
                 Text('Error reports (anonymous)', style: TextStyle(color: kStar, fontSize: 14)),
                 const SizedBox(height: 4),
                 Text(
-                    'After each PULL, PUSH or Desktop sync: how it ended, the error name, and what you tried next. '
-                    'No notes, no file names, no device id. Helps fix what goes wrong most.',
+                    'Sent after each PULL, PUSH or Desktop sync: how it ended, the error name, and what you tried next.\n'
+                    'Never sent: notes, file names, device ID.\n'
+                    'Helps fix what goes wrong most.',
                     style: TextStyle(color: kStar, fontSize: 14, height: 1.4)),
               ],
             ),

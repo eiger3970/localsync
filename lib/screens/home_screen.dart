@@ -1680,7 +1680,7 @@ Future<void> _runAndShow(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Flexible(
-                  child: Text('Anonymous error reports are on: no notes, no files.',
+                  child: Text('Anonymous error reports are on. Never sent: notes, file names, device ID.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: kTextMid, fontSize: 14)),
                 ),
