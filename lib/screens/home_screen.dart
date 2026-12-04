@@ -1602,6 +1602,10 @@ Future<void> _runAndShow(
   // message stays for a long time... have to wait for the Pushed
   // message to disappear." hideCurrentSnackBar() so this result
   // doesn't queue behind whatever's still showing from a prior action.
+  final notUpToDate = switch (result) {
+    SyncFailed(error: LinkingError.desktopNotUpToDate) => result,
+    _ => null,
+  };
   ScaffoldMessenger.of(context).hideCurrentTopBar();
   ScaffoldMessenger.of(context).showTopBar(
     SnackBar(
@@ -1662,9 +1666,33 @@ Future<void> _runAndShow(
                 ),
               ],
             ),
+          // 2026-12-04 owner: "a link to the website or the app for troubleshooting to educate the user, and or
+          // submit logs to the developer". Under the PULL's not-up-to-date line only.
+          if (notUpToDate != null && repo != null)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                TextButton(
+                  onPressed: () => launchUrl(
+                      Uri.parse('https://kworld.space/localsync/help#desktop-no-answer'),
+                      mode: LaunchMode.externalApplication),
+                  child: Text('Learn more', style: TextStyle(color: kGreen, fontSize: 15)),
+                ),
+                TextButton(
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).hideCurrentTopBar();
+                    _sendDetails(context, repo,
+                        verdict: 'PULL not up to date',
+                        error: notUpToDate.diagnosis,
+                        debug: notUpToDate.debugDetail);
+                  },
+                  child: Text('Send details', style: TextStyle(color: kGreen, fontSize: 15)),
+                ),
+              ],
+            ),
         ],
       ),
-      duration: const Duration(seconds: 12),
+      duration: Duration(seconds: notUpToDate != null ? 20 : 12),
     ),
   );
   // 2026-10-13: owner - "phone show the real reason". The phone's own
