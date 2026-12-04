@@ -33,6 +33,10 @@ import '../widgets/diag_card.dart';
 import '../widgets/git_install_consent.dart';
 import '../widgets/key_pairing_trigger.dart';
 import '../widgets/shredding_password_field.dart';
+import '../widgets/matcheasy/copy_button.dart';
+import '../widgets/matcheasy/matcheasy_mark.dart';
+import '../widgets/matcheasy/type_once_switch.dart';
+import '../widgets/password_mismatch_marks.dart' show textMismatch;
 import '../widgets/sparkle_background.dart';
 import '../widgets/swap_gif_swipe_confirm.dart';
 import '../widgets/pkm_sync_upsell.dart';
@@ -444,6 +448,7 @@ class _IdleViewState extends State<_IdleView>
   // showing their own resolution text unconditionally, unaffected.
   int _pairAttempts = 0;
 
+  bool _typeOnce = false; // 2026-12-04 owner: MatchEasy type once, then copy (type_once_switch.dart)
   bool get _passwordsMatch =>
       _passwordCtrl.text.isNotEmpty && _passwordCtrl.text == _confirmCtrl.text;
 
@@ -487,6 +492,7 @@ class _IdleViewState extends State<_IdleView>
   @override
   void initState() {
     super.initState();
+    loadTypeOnce().then((v) { if (mounted) setState(() => _typeOnce = v); });
     _pulseCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1100),
@@ -1468,6 +1474,11 @@ class _IdleViewState extends State<_IdleView>
                           controller: _passwordCtrl,
                           markAgainst: _confirmCtrl.text,
                           markIsFirst: true,
+                          // 2026-12-04 owner: type once, then copy - the MatchEasy symbol is the copy button (no clipboard)
+                          matchEasy: _typeOnce
+                              ? MatchEasyCopyButton(from: _passwordCtrl, to: _confirmCtrl, toFocus: _confirmFocusNode,
+                                  clipboard: false, tooltip: 'Copy to field 2 (MatchEasy)')
+                              : null,
                           partnerFocus: _confirmFocusNode,
                           enabled: !_pairing,
                           // 2026-08-28: real feedback, live - "field1
@@ -1572,6 +1583,10 @@ class _IdleViewState extends State<_IdleView>
                         controller: _confirmCtrl,
                         markAgainst: _passwordCtrl.text,
                         partnerFocus: _passwordFocusNode,
+                        // 2026-12-04 owner: type twice - MatchEasy's faint badge, green when it marks a typo or the fields match
+                        matchEasy: _typeOnce
+                            ? null
+                            : MatchEasyBadge(lit: _passwordsMatch || textMismatch(_confirmCtrl.text, _passwordCtrl.text) != null),
                         enabled: !_pairing,
                         // 2026-08-30: real device bug, screenshots
                         // confirmed - this field's own default focused
@@ -1620,6 +1635,10 @@ class _IdleViewState extends State<_IdleView>
                   // hard insert, not a fade) - AnimatedSwitcher cross-
                   // fades between nothing and the real row instead of
                   // popping it in instantly.
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: TypeOnceSwitch(value: _typeOnce, onChanged: (v) => setState(() => _typeOnce = v)),
+                  ),
                   AnimatedSwitcher(
                     key: _matchRowKey,
                     duration: const Duration(milliseconds: 220),

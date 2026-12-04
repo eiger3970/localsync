@@ -68,7 +68,12 @@ class ShreddingPasswordField extends StatefulWidget {
 
   /// The partner field's focus node: while the user is typing in the partner, only the characters it has reached are marked.
   final FocusNode? partnerFocus;
+
+  /// 2026-12-04 owner: the MatchEasy symbol, left of the eye - the copy button in field 1 (type once), or the faint
+  /// badge in field 2 (type twice). Field 1's copy button is the first Tab stop after the field.
+  final Widget? matchEasy;
   const ShreddingPasswordField({
+    this.matchEasy,
     this.markAgainst,
     this.markIsFirst = false,
     this.partnerFocus,
@@ -360,9 +365,15 @@ class ShreddingPasswordFieldState extends State<ShreddingPasswordField>
               // 2026-11-16 owner: field 2's text "jumpscares right" when typing starts in field 1 (its sparkle
               // appeared and pushed the text). The sparkle's slot is always there, empty when off, so text never moves.
               : const SizedBox(width: 28),
-          suffixIcon: IconButton(
-            icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
-            onPressed: () => setState(() => _obscure = !_obscure),
+          suffixIcon: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.matchEasy != null) widget.matchEasy!,
+              IconButton(
+                icon: Icon(_obscure ? Icons.visibility : Icons.visibility_off),
+                onPressed: () => setState(() => _obscure = !_obscure),
+              ),
+            ],
           ),
         ),
       )),
