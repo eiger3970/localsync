@@ -50,9 +50,19 @@ String buildDiagnosticsReport(DiagnosticsInput d, {String? helperName}) {
   return b.toString();
 }
 
-Uri diagnosticsContactUri(String report) =>
-    Uri.parse('https://kworld.space/contact?help=1&app=localsync&msg='
-        '${Uri.encodeComponent(report)}');
+/// 2026-12-04 owner: "build the phone open the form with data" - the LocalSync form (topic=localsync) opens with the
+/// phone model (iPhone15,2 style id, the website shows its name), phone OS, app version and what happened filled in,
+/// so the person only checks and taps Send.
+Uri diagnosticsContactUri(String report,
+        {String? model, String? os, String? version, String? what}) =>
+    Uri.https('kworld.space', '/contact', {
+      'topic': 'localsync',
+      if (model != null && model.isNotEmpty) 'model': model,
+      if (os != null && os.isNotEmpty) 'os': os,
+      if (version != null && version.isNotEmpty) 'v': version,
+      if (what != null && what.isNotEmpty) 'what': what,
+      'msg': report,
+    });
 
 const kDiagnosticsPrivacy =
     'Only diagnostics are sent: app version, device system, the step that '

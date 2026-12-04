@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
+import 'package:device_info_plus/device_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../theme.dart';
 import '../constants.dart';
@@ -1885,7 +1886,19 @@ Future<void> _sendDetails(BuildContext context, Repository repo,
   if (!context.mounted) return;
   ScaffoldMessenger.of(context).showTopBar(const SnackBar(
       content: Text('Details copied. Opening the form - paste if empty.')));
-  await launchUrl(diagnosticsContactUri(full),
+  // 2026-12-04 owner: the form opens with the device filled in and what happened picked, when the app knows it.
+  String? model, os;
+  try {
+    final ios = await DeviceInfoPlugin().iosInfo;
+    model = ios.utsname.machine;
+    os = '${ios.systemName} ${ios.systemVersion}';
+  } catch (_) {}
+  final what = verdict == 'PULL not up to date'
+      ? 'Desktop: no answer'
+      : (error ?? repo.lastError) != null ? 'Error message: in LocalSync' : null;
+  await launchUrl(
+      diagnosticsContactUri(full,
+          model: model, os: os, version: '${info.version} (${info.buildNumber})', what: what),
       mode: LaunchMode.externalApplication);
 }
 

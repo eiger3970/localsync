@@ -12,6 +12,12 @@ void main() {
     expect(r, contains('Credit me as:'));
     final u = diagnosticsContactUri(r);
     expect(u.queryParameters['msg'], r);
+    expect(u.queryParameters['topic'], 'localsync');
+    final f = diagnosticsContactUri(r, model: 'iPhone15,2', os: 'iOS 18.5', version: '1.0.13 (116)', what: 'Desktop: no answer');
+    expect(f.queryParameters['model'], 'iPhone15,2');
+    expect(f.queryParameters['os'], 'iOS 18.5');
+    expect(f.queryParameters['v'], '1.0.13 (116)');
+    expect(f.queryParameters['what'], 'Desktop: no answer');
   });
 
   test('verdict and ratable merge', () {
