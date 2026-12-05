@@ -171,6 +171,33 @@ class _BrainHeroState extends State<BrainHero>
   // passes the camera, 20 deg ~3x, 30 deg ~2x; a snapped vertical spin swings 0. Snap widened to 25 deg, and a
   // drag (finger down) now snaps too - before, only the flick did, so any slightly slanted drag shook.
   static const _snapDeg = 25.0; // drags and flicks this close to vertical turn exactly vertically
+  // 2026-12-05 owner: "occasionally has the left/right jitter to line itself up again". Cause: the vertical spin
+  // axis was exactly screen-horizontal, so a top left even slightly sideways (any earlier sideways turn) passed
+  // NEAR the camera's view line, not through it, and the roll swung up to ~115x the spin speed until the slow ease
+  // (2% a frame) lined it up. Now a near-vertical spin turns about the screen axis square to the top's on-screen
+  // line (_spinAxis): the top passes exactly through the view line, the roll never moves. Simulated (scratchpad
+  // brain/sim.py, 11 start angles): worst swing 27-115x -> 0. Cost: the spin can lean up to the snap angle.
+  List<double>? _vAxis; // this spin's axis, fixed for the whole drag/flick
+  bool _vExact = false; // _vAxis passes the top through the view line (no ease needed)
+  (List<double>, bool) _spinAxis() {
+    final u = [_m[2], _m[5], _m[8]];
+    final qr = u[0] * _camRight[0] + u[1] * _camRight[1] + u[2] * _camRight[2];
+    final qu = u[0] * _camUp[0] + u[1] * _camUp[1] + u[2] * _camUp[2];
+    if (math.sqrt(qr * qr + qu * qu) < 1e-6 ||
+        qr.abs() > qu.abs() * math.tan(_snapDeg * math.pi / 180)) {
+      return (_camRight, false); // top far sideways: old horizontal axis + ease
+    }
+    final a = [for (var i = 0; i < 3; i++) qu * _camRight[i] - qr * _camUp[i]];
+    final n = math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+    final s = (a[0] >= 0 ? 1 : -1) / n; // same direction as camRight (down = forward)
+    return ([for (final c in a) c * s], true);
+  }
+  void _pickSpinAxis() {
+    if (_vAxis != null) return;
+    final (a, exact) = _spinAxis();
+    _vAxis = a;
+    _vExact = exact;
+  }
   void _easeTopIntoSpin() {
     final u = [_m[2], _m[5], _m[8]];
     final qr = u[0] * _camRight[0] + u[1] * _camRight[1] + u[2] * _camRight[2];
@@ -255,7 +282,7 @@ class _BrainHeroState extends State<BrainHero>
           final k = (dt * 0.6).clamp(0.0, 1.0);
           final next = speed > _idleDeg ? speed + (_idleDeg - speed) * k : _idleDeg;
           if (speed > 0) _w = [for (final c in _w) c * next / speed];
-          if (_vertical) _easeTopIntoSpin();
+          if (_vertical && !_vExact) _easeTopIntoSpin();
           _decompose();
         });
       }
@@ -390,7 +417,7 @@ class _BrainHeroState extends State<BrainHero>
       // Tap is the only way to stop it (and to start it again).
       onTap: () => setState(() => _paused = !_paused),
       // Any direction: sideways turns, up/down tilts, diagonal does both.
-      onPanStart: (_) { _dragging = true; _dirVec = Offset.zero; },
+      onPanStart: (_) { _dragging = true; _dirVec = Offset.zero; _vAxis = null; },
       onPanUpdate: (d) => setState(() {
         final px = d.delta;
         if (px.distance > 0.5) _dragVec = _dragVec * 0.6 + px * 0.4;
@@ -400,8 +427,14 @@ class _BrainHeroState extends State<BrainHero>
         // a running sum of EVERY step, so slow drags are judged by where they go, not by one jittery step.
         _dirVec = _dirVec * 0.9 + px;
         final vert = _dirVec.dy != 0 && _dirVec.dx.abs() < _dirVec.dy.abs() * math.tan(_snapDeg * math.pi / 180);
-        _turnBy(vert ? 0 : px.dx * _degPerPx, px.dy * _degPerPx);
-        if (vert) _easeTopIntoSpin();
+        if (vert) {
+          _pickSpinAxis();
+          _m = _mul(_axisAngle(_vAxis!, px.dy * _degPerPx * math.pi / 180), _m);
+          if (!_vExact) _easeTopIntoSpin();
+        } else {
+          _vAxis = null;
+          _turnBy(px.dx * _degPerPx, px.dy * _degPerPx);
+        }
         _decompose();
       }),
       onPanEnd: (d) {
@@ -413,8 +446,10 @@ class _BrainHeroState extends State<BrainHero>
         if (s.distance > _idleDeg * 6) s = s * (_idleDeg * 6 / s.distance);
         _vertical = s != Offset.zero &&
             s.dx.abs() < s.dy.abs() * math.tan(_snapDeg * math.pi / 180);
-        if (_vertical) s = Offset(0, s.dy);
-        if (s != Offset.zero) {
+        if (_vertical) {
+          _pickSpinAxis();
+          _w = [for (final c in _vAxis!) c * s.dy];
+        } else if (s != Offset.zero) {
           _w = [for (var i = 0; i < 3; i++) s.dx * _camUp[i] + s.dy * _camRight[i]];
         }
         _dragVec = Offset.zero;
