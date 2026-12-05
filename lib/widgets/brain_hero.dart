@@ -41,7 +41,20 @@ class BrainHero extends StatefulWidget {
 }
 
 class _BrainHeroState extends State<BrainHero>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  // 2026-12-05 owner: "Jitter appears when I unlock the phone, then seems smooth". Two causes: (1) the first
+  // frame after unlock got the whole locked time as one step (a jump of speed x seconds locked) - dt is now
+  // capped; (2) iOS drops decoded images while locked but _ready still said "decoded", so views were never
+  // re-warmed and each one decoded late on first use - _ready is cleared on resume.
+  static const _maxDt = 1 / 30;
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _ready.clear();
+      _warmKey = '';
+      _preloadRows();
+    }
+  }
   // 2026-09-27: user - "Turn brain any direction, not just horizontal
   // axis." Each turntable is now a grid of Blender views: 24 around
   // (15 deg) x 9 up/down (-90..+90 deg, 22.5 deg), frame =
@@ -256,8 +269,9 @@ class _BrainHeroState extends State<BrainHero>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _ticker = createTicker((t) {
-      final dt = (t - _last).inMicroseconds / 1e6;
+      final dt = math.min((t - _last).inMicroseconds / 1e6, _maxDt);
       _last = t;
       if (widget.mode == BrainMode.success) {
         setState(() => _pulseT = (_pulseT + dt) % _pulseSecs);
@@ -354,6 +368,7 @@ class _BrainHeroState extends State<BrainHero>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _ticker.dispose();
     super.dispose();
   }
